@@ -1,6 +1,6 @@
-# Simulación de flota de bins retornables — Avance 2
+# Simulación de flota de bins retornables — Informe final
 
-Código y datos de la simulación de Monte Carlo del informe **"Logística inversa de bins retornables en la fruticultura del Maule"** (Avance 2, Módulo Integrador de Ciencias Básicas, Universidad Católica del Maule).
+Código y datos de la simulación de Monte Carlo del informe **"Logística inversa de bins retornables en la fruticultura del Maule"** (Avance 2 e informe final, Módulo Integrador de Ciencias Básicas, Universidad Católica del Maule).
 
 ## Cómo reproducir los resultados
 
@@ -9,7 +9,7 @@ python3 -m pip install -r sim/requirements.txt
 python3 sim/simulacion_flota.py
 ```
 
-Tarda unos 2 segundos. Regenera las tablas de `datos/` y la carpeta `sim/reproducibilidad/`. Con Python 3.13 y NumPy 2.5.3 las tablas salen idénticas byte a byte a las publicadas en el informe.
+Tarda pocos segundos. Regenera las tablas de `datos/` y la carpeta `sim/reproducibilidad/`. Con Python 3.13 y NumPy 2.5.3 las tablas salen idénticas byte a byte a las publicadas en el informe.
 
 ## Contenido
 
@@ -17,7 +17,7 @@ Tarda unos 2 segundos. Regenera las tablas de `datos/` y la carpeta `sim/reprodu
 |---|---|
 | `sim/simulacion_flota.py` | Script único de la simulación (ver partes abajo) |
 | `sim/requirements.txt` | Dependencias (NumPy) |
-| `datos/*.dat` | Tablas que lee el informe LaTeX (pgfplots) |
+| `datos/*.dat` | Tablas que lee el informe LaTeX (pgfplots), incluidas las de la parte 9 |
 | `datos/resumen_simulacion.txt` | Resumen numérico del modelo base |
 | `sim/reproducibilidad/csv/` | Las mismas tablas en formato CSV |
 | `sim/reproducibilidad/registro_ejecucion.txt` | Entorno, resultados, huellas SHA-256 y pruebas de identidad |
@@ -32,8 +32,9 @@ Tarda unos 2 segundos. Regenera las tablas de `datos/` y la carpeta `sim/reprodu
 6. Escenarios con recuperación asistida α.
 7. Balance de tres cuentas N (disponibles), B (pendientes) y D (bajas), con invariante N + B + D = N0.
 8. Verificación de reproducibilidad: CSV, pruebas de identidad y registro.
+9. Conciliación con eventos sintéticos (informe final): estimador de la ausencia por ciclo corregido por lecturas omitidas ω con arqueo del 20 %, pérdida definitiva p_def en una cohorte cerrada con intervalos de Wilson, y regla de alertas por plazo (falsas alertas y tiempo de detección según la tolerancia). Usa su propio generador, así que las salidas de las partes 1 a 7 no cambian. Salidas nuevas: `datos/conciliacion_sintetica.dat` y `datos/alertas_sinteticas.dat`.
 
-Parámetros principales: N0 = 1.850 bins, K = 12 ciclos, p0 = 8 %, τ0 = 4 días, C_r = $115.000, S = 10.000 temporadas, semilla 2026 (`numpy.random.default_rng`, PCG64).
+Parámetros principales: N0 = 1.850 bins (cohorte de 1.924 para p_def), K = 12 ciclos, p0 = 8 %, τ0 = 4 días, C_r = $115.000, S = 10.000 temporadas, semilla 2026 (`numpy.random.default_rng`, PCG64).
 
 **Importante:** los parámetros son supuestos de escenario del equipo, no mediciones de un packing real. Los resultados verifican la coherencia del modelo, no su ajuste a la operación.
 
