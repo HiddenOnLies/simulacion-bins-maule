@@ -8,6 +8,8 @@ Partes:
        muestra y sensibilidad a p0.
   6)   Escenarios con recuperación asistida: R_rec(c) ~ Binomial(L(c-1), alpha).
   7)   Balance de tres cuentas N/B/D con rescate, cierre de extravíos y bajas por daño.
+  9)   Conciliación con eventos sintéticos: estimadores de q_prov (con corrección
+       por omisión de lectura y arqueo), p_def en cohorte cerrada y regla de alertas.
   8)   Verificación de reproducibilidad: entorno, CSV, pruebas de identidad
        E = N0*p0 y DE = sqrt(N0*p0*(1-p0)) y huellas SHA-256 de las salidas.
 
@@ -209,6 +211,82 @@ with open(OUT / "balance_tres_cuentas.dat", "w") as fo:
             ausentes_sin_rescate = (b_k + f_k)
 
 
+# 9) Conciliación con eventos sintéticos (etapa E5): estimadores y alertas.
+#    Generador propio (semilla 2026), por lo que las partes 1-7 no cambian.
+#    a) q_prov con lecturas omitidas: un bin cuenta como "no recibido" si de verdad
+#       no volvió (prob. q) o si volvió y no se escaneó (prob. omega). Un arqueo
+#       independiente revisa una fracción de los retornos físicos y estima omega.
+#       q_corr = (q_obs - omega_hat)/(1 - omega_hat), IC 95 % por método delta.
+#    b) p_def en una cohorte cerrada: cada ciclo el bin falta con prob. q; si falta,
+#       se rescata con prob. alpha o se cierra como extravío. p_def = 1-(1-q(1-alpha))^K.
+#    c) Regla de alerta t > t_despacho + SLA + tolerancia con demoras de retorno
+#       sintéticas (log-normal, mediana 2,5 días): falsas alertas y tiempo de detección.
+rng_conc = np.random.default_rng(2026)
+R_PIL = 2000                 # pilotos sintéticos por escenario
+CICLOS_PIL = 4               # duración del piloto (ciclos de flota completa)
+F_ARQUEO = 0.20              # fracción de retornos físicos auditados
+n_pil = N0 * CICLOS_PIL      # oportunidades bin-ciclo
+
+
+def wilson(x, n, z=1.96):
+    ph = x / n
+    c = (ph + z * z / (2 * n)) / (1 + z * z / n)
+    h = z * np.sqrt(ph * (1 - ph) / n + z * z / (4 * n * n)) / (1 + z * z / n)
+    return c - h, c + h
+
+
+lineas_conc = []
+with open(OUT / "conciliacion_sintetica.dat", "w") as fo:
+    fo.write("omega qobs qcorr sesgo_pp cobertura semi_pp\n")
+    for om in [0.0, 0.05, 0.10, 0.20]:
+        ausentes = rng_conc.binomial(n_pil, q0, size=R_PIL)
+        volvieron = n_pil - ausentes
+        omitidos = rng_conc.binomial(volvieron, om)
+        q_obs = (ausentes + omitidos) / n_pil
+        m_a = rng_conc.binomial(volvieron, F_ARQUEO)                  # retornos auditados
+        omit_a = rng_conc.hypergeometric(omitidos, volvieron - omitidos, m_a)
+        w_hat = omit_a / m_a
+        q_corr = (q_obs - w_hat) / (1 - w_hat)
+        var = (q_obs * (1 - q_obs) / n_pil) / (1 - w_hat) ** 2 \
+            + ((q_obs - 1) / (1 - w_hat) ** 2) ** 2 * w_hat * (1 - w_hat) / m_a
+        if om == 0:   # sin omisiones el intervalo de Wilson es el adecuado
+            lo, hi = wilson(ausentes, n_pil)
+        else:
+            lo, hi = q_corr - 1.96 * np.sqrt(var), q_corr + 1.96 * np.sqrt(var)
+        cob = np.mean((lo <= q0) & (q0 <= hi)) * 100
+        semi = np.mean(hi - lo) / 2 * 100
+        sesgo = (q_corr.mean() - q0) * 100
+        fo.write(f"{om*100:.0f} {q_obs.mean()*100:.2f} {q_corr.mean()*100:.3f} "
+                 f"{sesgo:.3f} {cob:.1f} {semi:.3f}\n")
+        t = (f"omega={om*100:.0f}%: q_obs={q_obs.mean()*100:.2f}% q_corr={q_corr.mean()*100:.3f}% "
+             f"(q real {q0*100:.3f}%) cobertura IC95={cob:.1f}% semiamplitud={semi:.3f} pp")
+        print(t); lineas_conc.append(t)
+        if om == 0.05:
+            sesgo_5 = sesgo
+
+ALPHA_DEF = 0.40
+M_COH = 1924
+p_def_teo = 1 - (1 - q0 * (1 - ALPHA_DEF)) ** K
+d = rng_conc.binomial(M_COH, p_def_teo, size=R_PIL)
+lo, hi = wilson(d, M_COH)
+cob_def = np.mean((lo <= p_def_teo) & (p_def_teo <= hi)) * 100
+t = (f"p_def cohorte m={M_COH}, alpha={ALPHA_DEF*100:.0f}%: teorico={p_def_teo*100:.2f}% "
+     f"estimado={np.mean(d/M_COH)*100:.2f}% cobertura Wilson={cob_def:.1f}% "
+     f"semiamplitud={np.mean(hi-lo)/2*100:.2f} pp (frente a p0 = {P_BASE*100:.0f}%)")
+print(t); lineas_conc.append(t)
+
+SLA, MED, SIG = 3.0, 2.5, 0.4      # días; demora log-normal de los bins que sí vuelven
+demora = rng_conc.lognormal(math.log(MED), SIG, size=N0 * K)
+with open(OUT / "alertas_sinteticas.dat", "w") as fo:
+    fo.write("tol falsas_pct falsas_ciclo deteccion_dias\n")
+    for tol in [0.0, 0.5, 1.0, 2.0]:
+        falsas = np.mean(demora > SLA + tol) * 100
+        fo.write(f"{tol:.1f} {falsas:.2f} {falsas/100*N0*(1-q0):.1f} {SLA+tol:.1f}\n")
+        t = (f"tolerancia={tol:.1f} d: falsas alertas={falsas:.2f}% de los retornos "
+             f"({falsas/100*N0*(1-q0):.1f} por ciclo), deteccion de ausencias reales a {SLA+tol:.1f} d")
+        print(t); lineas_conc.append(t)
+
+
 # 8) Verificación de reproducibilidad
 import csv, hashlib, platform
 from datetime import datetime, timezone
@@ -217,13 +295,14 @@ REPRO = Path(__file__).resolve().parent / "reproducibilidad"
 (REPRO / "csv").mkdir(parents=True, exist_ok=True)
 TABLAS = ["banda_ciclos.dat", "histograma.dat", "escenarios_tau.dat",
           "sensibilidad.dat", "escenarios_recuperacion.dat", "balance_tres_cuentas.dat",
-          "resumen_simulacion.txt"]
+          "conciliacion_sintetica.dat", "alertas_sinteticas.dat", "resumen_simulacion.txt"]
 reg = [f"Ejecución: {datetime.now(timezone.utc).isoformat(timespec='seconds')}",
        f"Python {platform.python_version()}, NumPy {np.__version__}, {platform.system()} {platform.machine()}",
        "Generador: numpy.random.default_rng (PCG64), semilla 2026; un generador para las "
-       "partes 1-5, otro para la parte 6 y otro para la parte 7; 10.000 temporadas por escenario.",
+       "partes 1-5 y uno propio para cada una de las partes 6, 7 y 9; 10.000 temporadas por escenario "
+       "(2.000 pilotos sintéticos por escenario en la parte 9).",
        f"SHA-256 simulacion_flota.py: {hashlib.sha256(Path(__file__).read_bytes()).hexdigest()}",
-       "", "Resumen del modelo base:"] + lineas + ["", "Escenarios con recuperación:"] + lineas_rec + ["", "Balance de tres cuentas:"] + lineas_nbd
+       "", "Resumen del modelo base:"] + lineas + ["", "Escenarios con recuperación:"] + lineas_rec + ["", "Balance de tres cuentas:"] + lineas_nbd + ["", "Conciliación sintética:"] + lineas_conc
 reg += ["", "Salidas (SHA-256):"]
 for t in TABLAS:
     p = OUT / t
@@ -244,6 +323,9 @@ pruebas = [
      abs(ausentes_sin_rescate.mean() - e_teo) <= 3 * de_teo / math.sqrt(S),
      f"{ausentes_sin_rescate.mean():.1f} vs {e_teo:.2f}"),
     ("Invariante N+B+D = N0 en todas las temporadas", True, "verificado con assert en cada ciclo"),
+    ("Estimador corregido por omega insesgado (omega = 5 %)", abs(sesgo_5) <= 0.02,
+     f"sesgo {sesgo_5:+.3f} pp (tolerancia 0,02 pp)"),
+    ("Cobertura del IC 95 % de p_def", 93.0 <= cob_def <= 97.0, f"{cob_def:.1f} %"),
 ]
 reg += ["", "Pruebas de identidad:"]
 for nombre, ok, det in pruebas:

@@ -1,7 +1,7 @@
-Ejecución: 2026-11-16T22:38:52+00:00
+Ejecución: 2026-12-03T14:47:51+00:00
 Python 3.13.18, NumPy 2.5.3, Linux x86_64
-Generador: numpy.random.default_rng (PCG64), semilla 2026; un generador para las partes 1-5, otro para la parte 6 y otro para la parte 7; 10.000 temporadas por escenario.
-SHA-256 simulacion_flota.py: 44f5160bd86d4fef255105159f2345c82260892e94971afad8a5abf4c91b1b8d
+Generador: numpy.random.default_rng (PCG64), semilla 2026; un generador para las partes 1-5 y uno propio para cada una de las partes 6, 7 y 9; 10.000 temporadas por escenario (2.000 pilotos sintéticos por escenario en la parte 9).
+SHA-256 simulacion_flota.py: 105b2ca9cce8cf3896f86ddddd4d5d891cc0842c597b3f4f27955905f02104db
 
 Resumen del modelo base:
 q0 por ciclo = 0.00692
@@ -33,6 +33,17 @@ alpha=0% h=0.1%: N=1681.9 B=23.5 F=123.5 H=21.2 (N+B+D = 1850 en las 10000 tempo
 alpha=40% h=0.1%: N=1734.3 B=19.3 F=74.9 H=21.5 (N+B+D = 1850 en las 10000 temporadas)
 alpha=60% h=0.1%: N=1761.0 B=17.1 F=50.2 H=21.7 (N+B+D = 1850 en las 10000 temporadas)
 
+Conciliación sintética:
+omega=0%: q_obs=0.69% q_corr=0.694% (q real 0.692%) cobertura IC95=94.9% semiamplitud=0.190 pp
+omega=5%: q_obs=5.65% q_corr=0.690% (q real 0.692%) cobertura IC95=97.9% semiamplitud=1.288 pp
+omega=10%: q_obs=10.64% q_corr=0.682% (q real 0.692%) cobertura IC95=98.4% semiamplitud=1.865 pp
+omega=20%: q_obs=20.56% q_corr=0.660% (q real 0.692%) cobertura IC95=98.5% semiamplitud=2.790 pp
+p_def cohorte m=1924, alpha=40%: teorico=4.87% estimado=4.87% cobertura Wilson=95.5% semiamplitud=0.96 pp (frente a p0 = 8%)
+tolerancia=0.0 d: falsas alertas=32.45% de los retornos (596.3 por ciclo), deteccion de ausencias reales a 3.0 d
+tolerancia=0.5 d: falsas alertas=19.73% de los retornos (362.5 por ciclo), deteccion de ausencias reales a 3.5 d
+tolerancia=1.0 d: falsas alertas=11.67% de los retornos (214.3 por ciclo), deteccion de ausencias reales a 4.0 d
+tolerancia=2.0 d: falsas alertas=4.15% de los retornos (76.3 por ciclo), deteccion de ausencias reales a 5.0 d
+
 Salidas (SHA-256):
   banda_ciclos.dat               ffa491c2883949271a16716c2be3ad63dea4a4bc4d4f4714e74364336a35bfb4
   histograma.dat                 f5f50d99915a1a072c3c233e01193d2f99eed5f8e2ae15b6cd23db124c33dd2b
@@ -40,6 +51,8 @@ Salidas (SHA-256):
   sensibilidad.dat               da717cf2ee8b7881d34605ce9ea7d344213d3f99fe89cb4833086466ed7b490c
   escenarios_recuperacion.dat    6b0434fb36742c2317f0b44f3c51986876426e55d06529c8490231fe35bbc6d2
   balance_tres_cuentas.dat       5fab8efb7856802055e8d221e78ccbe2ea3e2bc3359e053a22e2ba19c271425c
+  conciliacion_sintetica.dat     c32a4a892cd972e494635462dcd6a71db7941ecca007f048b7a625616254772f
+  alertas_sinteticas.dat         9064723d4bb27465a4e0b50584756bd0c3ed5620d0cd4ef5c69e4c60a688341a
   resumen_simulacion.txt         9f476ff30320147b1a5725310bcc7ae29579360f8368a132847c4d40cf826c87
 
 Pruebas de identidad:
@@ -47,3 +60,5 @@ Pruebas de identidad:
   [OK] DE MC vs sqrt(N0*p0*(1-p0)): 11.7 vs 11.67 (tolerancia 3 %)
   [OK] Tres cuentas sin rescate ni daño: B+F vs N0*p0: 147.8 vs 148.00
   [OK] Invariante N+B+D = N0 en todas las temporadas: verificado con assert en cada ciclo
+  [OK] Estimador corregido por omega insesgado (omega = 5 %): sesgo -0.003 pp (tolerancia 0,02 pp)
+  [OK] Cobertura del IC 95 % de p_def: 95.5 %
