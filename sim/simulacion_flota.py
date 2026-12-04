@@ -10,6 +10,8 @@ Partes:
   7)   Balance de tres cuentas N/B/D con rescate, cierre de extravíos y bajas por daño.
   9)   Conciliación con eventos sintéticos: estimadores de q_prov (con corrección
        por omisión de lectura y arqueo), p_def en cohorte cerrada y regla de alertas.
+  10)  Nivel de servicio sin reposición: P(180 kg * viajes-bin >= 4.000 t) para
+       flotas de 1.924 a 1.940 bins (200.000 temporadas por flota).
   8)   Verificación de reproducibilidad: entorno, CSV, pruebas de identidad
        E = N0*p0 y DE = sqrt(N0*p0*(1-p0)) y huellas SHA-256 de las salidas.
 
@@ -287,6 +289,39 @@ with open(OUT / "alertas_sinteticas.dat", "w") as fo:
         print(t); lineas_conc.append(t)
 
 
+# 10) Nivel de servicio de la flota sin reposición (informe final)
+#     Generador propio por flota (semilla 2026), así que las partes 1-9 no cambian.
+#     En cada temporada la flota pierde L(c) ~ Bin(N(c), q0) bins por ciclo, sin rescate,
+#     compras ni daño. Los viajes-bin son J = sum_c N(c) y la temporada cumple si
+#     MF * J >= V. Se estima P(MF * J >= V) para flotas de 1.924 a 1.940 bins y el
+#     mínimo que alcanza 90, 95 y 99 %. Complemento del cálculo en valor esperado
+#     (1.924 bins), aportado por el equipo como simulacion_nivel_servicio.py.
+S_NS = 200_000                     # temporadas por flota
+V_KG, MF_KG = 4_000_000, 180       # carga de la temporada y kg por viaje-bin
+FLOTAS_NS = range(1924, 1941)
+niveles_ns, lineas_ns = {}, []
+with open(OUT / "nivel_servicio.dat", "w") as fo:
+    fo.write("n0 cumplimiento_pct\n")
+    for n0 in FLOTAS_NS:
+        rng_ns = np.random.default_rng(2026)
+        n = np.full(S_NS, n0, dtype=np.int64)
+        j = np.zeros(S_NS, dtype=np.int64)
+        for _ in range(K):
+            j += n
+            n -= rng_ns.binomial(n, q0)
+        niveles_ns[n0] = float(np.mean(MF_KG * j >= V_KG))
+        if n0 == 1924:
+            j_1924 = j.copy()
+        fo.write(f"{n0} {niveles_ns[n0]*100:.2f}\n")
+        t = f"N0={n0}: cumplimiento={niveles_ns[n0]*100:.2f}%"
+        print(t); lineas_ns.append(t)
+minimos_ns = {g: min(n for n, pr in niveles_ns.items() if pr >= g) for g in (0.90, 0.95, 0.99)}
+for g, n in minimos_ns.items():
+    t = f"Nivel {g*100:.0f}%: {n} bins ({niveles_ns[n]*100:.2f}%)"
+    print(t); lineas_ns.append(t)
+j_teo = 1924 * sum((1 - q0) ** c for c in range(K))      # viajes esperados, Ec. de capacidad
+
+
 # 8) Verificación de reproducibilidad
 import csv, hashlib, platform
 from datetime import datetime, timezone
@@ -295,14 +330,16 @@ REPRO = Path(__file__).resolve().parent / "reproducibilidad"
 (REPRO / "csv").mkdir(parents=True, exist_ok=True)
 TABLAS = ["banda_ciclos.dat", "histograma.dat", "escenarios_tau.dat",
           "sensibilidad.dat", "escenarios_recuperacion.dat", "balance_tres_cuentas.dat",
-          "conciliacion_sintetica.dat", "alertas_sinteticas.dat", "resumen_simulacion.txt"]
+          "conciliacion_sintetica.dat", "alertas_sinteticas.dat", "nivel_servicio.dat",
+          "resumen_simulacion.txt"]
 reg = [f"Ejecución: {datetime.now(timezone.utc).isoformat(timespec='seconds')}",
        f"Python {platform.python_version()}, NumPy {np.__version__}, {platform.system()} {platform.machine()}",
        "Generador: numpy.random.default_rng (PCG64), semilla 2026; un generador para las "
-       "partes 1-5 y uno propio para cada una de las partes 6, 7 y 9; 10.000 temporadas por escenario "
-       "(2.000 pilotos sintéticos por escenario en la parte 9).",
+       "partes 1-5 y uno propio para cada una de las partes 6, 7 y 9 (y uno por flota en la parte 10); "
+       "10.000 temporadas por escenario (2.000 pilotos sintéticos por escenario en la parte 9 y "
+       "200.000 temporadas por flota en la parte 10).",
        f"SHA-256 simulacion_flota.py: {hashlib.sha256(Path(__file__).read_bytes()).hexdigest()}",
-       "", "Resumen del modelo base:"] + lineas + ["", "Escenarios con recuperación:"] + lineas_rec + ["", "Balance de tres cuentas:"] + lineas_nbd + ["", "Conciliación sintética:"] + lineas_conc
+       "", "Resumen del modelo base:"] + lineas + ["", "Escenarios con recuperación:"] + lineas_rec + ["", "Balance de tres cuentas:"] + lineas_nbd + ["", "Conciliación sintética:"] + lineas_conc + ["", "Nivel de servicio (parte 10):"] + lineas_ns
 reg += ["", "Salidas (SHA-256):"]
 for t in TABLAS:
     p = OUT / t
@@ -326,6 +363,11 @@ pruebas = [
     ("Estimador corregido por omega insesgado (omega = 5 %)", abs(sesgo_5) <= 0.02,
      f"sesgo {sesgo_5:+.3f} pp (tolerancia 0,02 pp)"),
     ("Cobertura del IC 95 % de p_def", 93.0 <= cob_def <= 97.0, f"{cob_def:.1f} %"),
+    ("Viajes-bin MC vs analítico (1.924 bins)",
+     abs(j_1924.mean() - j_teo) <= 3 * j_1924.std(ddof=1) / math.sqrt(S_NS),
+     f"{j_1924.mean():.1f} vs {j_teo:.1f} (tolerancia 3 errores estándar)"),
+    ("Nivel de servicio no decreciente con la flota",
+     all(niveles_ns[a] <= niveles_ns[a + 1] for a in list(FLOTAS_NS)[:-1]), "1.924 a 1.940 bins"),
 ]
 reg += ["", "Pruebas de identidad:"]
 for nombre, ok, det in pruebas:
