@@ -1,7 +1,7 @@
-Ejecución: 2026-12-03T14:47:51+00:00
+Ejecución: 2026-12-04T20:41:23+00:00
 Python 3.13.18, NumPy 2.5.3, Linux x86_64
-Generador: numpy.random.default_rng (PCG64), semilla 2026; un generador para las partes 1-5 y uno propio para cada una de las partes 6, 7 y 9; 10.000 temporadas por escenario (2.000 pilotos sintéticos por escenario en la parte 9).
-SHA-256 simulacion_flota.py: 105b2ca9cce8cf3896f86ddddd4d5d891cc0842c597b3f4f27955905f02104db
+Generador: numpy.random.default_rng (PCG64), semilla 2026; un generador para las partes 1-5 y uno propio para cada una de las partes 6, 7 y 9 (y uno por flota en la parte 10); 10.000 temporadas por escenario (2.000 pilotos sintéticos por escenario en la parte 9 y 200.000 temporadas por flota en la parte 10).
+SHA-256 simulacion_flota.py: 2c5baed429c97556096b0e998fbf3897614aed9ee0f72e7d7f23f1017a7949e6
 
 Resumen del modelo base:
 q0 por ciclo = 0.00692
@@ -44,6 +44,28 @@ tolerancia=0.5 d: falsas alertas=19.73% de los retornos (362.5 por ciclo), detec
 tolerancia=1.0 d: falsas alertas=11.67% de los retornos (214.3 por ciclo), deteccion de ausencias reales a 4.0 d
 tolerancia=2.0 d: falsas alertas=4.15% de los retornos (76.3 por ciclo), deteccion de ausencias reales a 5.0 d
 
+Nivel de servicio (parte 10):
+N0=1924: cumplimiento=53.77%
+N0=1925: cumplimiento=59.54%
+N0=1926: cumplimiento=65.08%
+N0=1927: cumplimiento=70.23%
+N0=1928: cumplimiento=75.02%
+N0=1929: cumplimiento=79.32%
+N0=1930: cumplimiento=83.13%
+N0=1931: cumplimiento=86.51%
+N0=1932: cumplimiento=89.36%
+N0=1933: cumplimiento=91.64%
+N0=1934: cumplimiento=93.59%
+N0=1935: cumplimiento=95.14%
+N0=1936: cumplimiento=96.39%
+N0=1937: cumplimiento=97.38%
+N0=1938: cumplimiento=98.08%
+N0=1939: cumplimiento=98.65%
+N0=1940: cumplimiento=99.05%
+Nivel 90%: 1933 bins (91.64%)
+Nivel 95%: 1935 bins (95.14%)
+Nivel 99%: 1940 bins (99.05%)
+
 Salidas (SHA-256):
   banda_ciclos.dat               ffa491c2883949271a16716c2be3ad63dea4a4bc4d4f4714e74364336a35bfb4
   histograma.dat                 f5f50d99915a1a072c3c233e01193d2f99eed5f8e2ae15b6cd23db124c33dd2b
@@ -53,6 +75,7 @@ Salidas (SHA-256):
   balance_tres_cuentas.dat       5fab8efb7856802055e8d221e78ccbe2ea3e2bc3359e053a22e2ba19c271425c
   conciliacion_sintetica.dat     c32a4a892cd972e494635462dcd6a71db7941ecca007f048b7a625616254772f
   alertas_sinteticas.dat         9064723d4bb27465a4e0b50584756bd0c3ed5620d0cd4ef5c69e4c60a688341a
+  nivel_servicio.dat             51a3db1f49b7d5fc40821e2ac8cbeeb571d8acec183bf1f9906dc1e38bdd0dd4
   resumen_simulacion.txt         9f476ff30320147b1a5725310bcc7ae29579360f8368a132847c4d40cf826c87
 
 Pruebas de identidad:
@@ -62,3 +85,5 @@ Pruebas de identidad:
   [OK] Invariante N+B+D = N0 en todas las temporadas: verificado con assert en cada ciclo
   [OK] Estimador corregido por omega insesgado (omega = 5 %): sesgo -0.003 pp (tolerancia 0,02 pp)
   [OK] Cobertura del IC 95 % de p_def: 95.5 %
+  [OK] Viajes-bin MC vs analítico (1.924 bins): 22228.9 vs 22228.7 (tolerancia 3 errores estándar)
+  [OK] Nivel de servicio no decreciente con la flota: 1.924 a 1.940 bins
